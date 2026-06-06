@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Antique Gugak Room (일러스트 배경판)</title>
+<style>
+    body {
+        margin: 0;
+        padding: 0;
+        background-color: #171412; 
+        font-family: 'Malgun Gothic', sans-serif;
+        color: #e3dccb;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        user-select: none;
+    }
+
+    h1 {
+        font-size: 26px;
+        letter-spacing: 2px;
+        color: #c4a47c;
+        margin-bottom: 5px;
+        font-weight: normal;
+    }
+
+    .sub-text {
+        font-size: 13px;
+        color: #7a7161;
+        margin-bottom: 20px;
+    }
+
+    #game-container {
+        display: flex;
+        gap: 25px;
+    }
+
+    /* 메인 게임 스크린 */
+    #room-wrapper {
+        position: relative;
+        width: 800px;
+        height: 500px;
+        border: 12px solid #14110f; 
+        box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+        overflow: hidden;
+    }
+
+    /* 실감나는 실제 배경을 실시간으로 그릴 캔버스 */
+    #bg-canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 800px;
+        height: 500px;
+        z-index: 1;
+    }
+
+    /* 상호작용 오브젝트 레이어 */
+    #room-objects-zone {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 800px;
+        height: 500px;
+        z-index: 3;
+    }
+
+    #room-indicator {
+        position: absolute;
+        top: 15px;
+        left: 20px;
+        background: rgba(20, 17, 14, 0.9);
+        padding: 6px 14px;
+        border: 1px solid #4a3f31;
+        font-size: 13px;
+        color: #d1b48c;
+        font-weight: bold;
+        z-index: 5;
+    }
+
+    /* 관찰 액자 창 */
+    #illustration-frame {
+        position: absolute;
+        right: 35px;
+        top: 35px;
+        width: 160px;
+        height: 160px;
+        background: #f5eedc; 
+        border: 5px solid #241c15;
+        box-shadow: 5px 5px 20px rgba(0,0,0,0.7);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        z-index: 4;
+    }
+
+    #illustration-art {
+        font-size: 55px;
+        filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.3));
+    }
+
+    #illustration-label {
+        margin-top: 8px;
+        font-size: 11px;
+        color: #5e5241;
+        font-weight: bold;
+        border-top: 1px dashed #9c8b74;
+        padding-top: 4px;
+        width: 80%;
+        text-align: center;
+    }
+
+    /* 인벤토리 */
+    #inventory {
+        width: 120px;
+        height: 500px;
+        background-color: #14110f;
+        border: 12px solid #14110f;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.8);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-top: 15px;
+        box-sizing: border-box;
+        gap: 8px;
+        z-index: 4;
+    }
+
+    .inv-title {
+        font-size: 11px;
+        color: #5c5346;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 5px;
+    }
+
+    .inv-slot {
+        width: 85px;
+        height: 65px;
+        background-color: #1f1a16;
+        border: 2px solid #332b24;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        color: #a3947f;
+        text-align: center;
+        border-radius: 4px;
+        line-height: 1.3;
+        padding: 2px;
+        box-sizing: border-box;
+    }
+
+    .has-item {
+        border: 2px solid #c2965d !important;
+        background-color: #3b3024 !important;
+        color: #fff !important;
+        font-weight: bold;
+        animation: slot-glow 2s infinite ease-in-out;
+    }
+
+    @keyframes slot-glow {
+        0% { border-color: #c2965d; }
+        50% { border-color: #ffd8a6; }
+        100% { border-color: #c2965d; }
+    }
+
+    /* 배치 오브젝트 */
+    .object {
+        position: absolute;
+        cursor: pointer;
+        transition: transform 0.2s, filter 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+        filter: drop-shadow(2px 4px 5px rgba(0,0,0,0.6));
+    }
+    .object:hover {
+        transform: scale(1.15);
+        filter: drop-shadow(0 0 15px rgba(240, 190, 120, 0.9));
+    }
+
+    .exit-gate {
+        position: absolute;
+        cursor: pointer;
+        transition: all 0.3s;
+        box-sizing: border-box;
+    }
+    .exit-gate:hover {
+        filter: brightness(1.2);
+    }
+
+    /* 하단 대사창 */
+    #msg-box {
+        width: 945px;
+        background-color: #14110f;
+        border: 2px solid #211c18;
+        margin-top: 15px;
+        padding: 15px 25px;
+        box-sizing: border-box;
+        min-height: 70px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        color: #cfc4b0;
+        text-align: center;
+        line-height: 1.6;
+        box-shadow: 0 10px 20px rgba(0,0,0,0.6);
+    }
+
+    /* 모달 */
+    .modal {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(12, 10, 9, 0.9);
+        z-index: 10;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .modal-content {
+        background: #f4edd7; 
+        border: 5px solid #3d3125;
+        padding: 25px;
+        width: 480px;
+        text-align: left;
+        box-shadow: 0 0 35px rgba(0,0,0,0.8);
+        position: relative;
+        color: #2b231a;
+    }
+
+    .modal-title {
+        font-size: 16px;
+        color: #5c432d;
+        margin-bottom: 12px;
+        border-bottom: 2px solid #cbd2b9;
+        padding-bottom: 8px;
+        font-weight: bold;
+    }
+
+    .modal-q {
+        font-size: 14px;
+        color: #3b342c;
+        margin-bottom: 20px;
+        line-height: 1.6;
+        font-weight: bold;
+    }
+
+    .options-container {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .opt-btn {
+        background: #e6dfcb;
+        border: 1px solid #ad9e82;
+        color: #42382c;
+        padding: 11px 14px;
+        text-align: left;
+        cursor: pointer;
+        font-size: 13px;
+        transition: all 0.2s;
+        font-weight: bold;
+    }
+    .opt-btn:hover {
+        background: #cfc3a7;
+        color: #120f0c;
+        padding-left: 20px;
+    }
+
+    .input-code {
+        width: 100%;
+        padding: 10px;
+        background: #fff;
+        border: 2px solid #8c7b64;
+        color: #42321d;
+        font-size: 16px;
+        text-align: center;
+        box-sizing: border-box;
+        margin-bottom: 15px;
+        font-weight: bold;
+    }
+
+    .action-btn {
+        background: #4a3c2e;
+        color: #fff;
+        border: none;
+        padding: 11px;
+        cursor: pointer;
+        width: 100%;
+        font-size: 13px;
+        font-weight: bold;
+    }
+    .action-btn:hover { background: #33291f; }
+
+    .close-popup {
+        position: absolute;
+        top: 10px; right: 15px;
+        font-size: 22px; color: #8c7e6c;
+        cursor: pointer;
+    }
+</style>
+</head>
+<body>
+
+<h1>The Antique Gugak Room</h1>
+<div class="sub-text">Rusty Lake 화풍의 저택입니다. 구석구석 정밀 묘사된 공간을 조사하세요.</div>
+
+<div id="game-container">
+    <div id="room-wrapper">
+        <!-- 배경 그래픽을 렌더링할 캔버스 -->
+        <canvas id="bg-canvas" width="800" height="500"></canvas>
+        
+        <div id="room-indicator">기믹실 가동 중...</div>
+        
+        <!-- 우측 액자 관찰 창 -->
+        <div id="illustration-frame">
+            <div id="illustration-art">⏳</div>
+            <div id="illustration-label">기묘한 방</div>
+        </div>
+        
+        <!-- 물건 배치 레이어 -->
+        <div id="room-objects-zone"></div>
+    </div>
+
+    <!-- 인벤토리 -->
+    <div id="inventory">
+        <div class="inv-title">수집된 조각</div>
+        <div class="inv-slot" id="slot1">-</div>
+        <div class="inv-slot" id="slot2">-</div>
+        <div class="inv-slot" id="slot3">-</div>
+        <div class="inv-slot" id="slot4">-</div>
+        <div class="inv-title">도구 상자</div>
+        <div class="inv-slot" id="item-slot">비어있음</div>
+    </div>
+</div>
+
+<div id="msg-box">방 안의 구체적인 오브젝트들을 클릭해 보세요.</div>
+
+<!-- 4지선다 팝업 -->
+<div id="quizModal" class="modal">
+    <div class="modal-content">
+        <span class="close-popup" onclick="closeModal()">&times;</span>
+        <div id="modal-title" class="modal-title">-</div>
+        <div id="modal-q" class="modal-q">-</div>
+        <div id="modal-options" class="options-container"></div>
+        <div id="modal-input-zone" style="display:none;">
+            <input type="text" id="escape-code-input" class="input-code">
+            <button class="action-btn" id="modal-submit-btn">작동하기</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentRoom = 1;
+let currentActiveKey = "";
+let hasSpecialItem = false;
+let inventoryStatus = { obj1: false, obj2: false, obj3: false, obj4: false };
+
+const msgBox = document.getElementById("msg-box");
+const roomIndicator = document.getElementById("room-indicator");
+const roomObjectsZone = document.getElementById("room-objects-zone");
+const itemSlot = document.getElementById("item-slot");
+const illuArt = document.getElementById("illustration-art");
+const illuLabel = document.getElementById("illustration-label");
+const canvas = document.getElementById("bg-canvas");
+const ctx = canvas.getContext("2d");
+
+const roomDesigns = {
+    1: {
+        name: "첫 번째 방: 오래된 서재",
+        escapeType: "DIAL_LOCK",
+        answer: "3124",
+        artEmoji: "🚪",
+        artText: "굳게 잠긴 서재문",
+        // 물건 위치: 바닥 카펫 위(해금), 높은 책장 위(장구), 의자 옆(꽹과리), 책상 서랍 위(교과서)
+        html: `
+            <div class="object" style="left:80px; top:390px; font-size:45px;" onclick="openQuiz('obj1')" title="카펫 위에 쓰러진 악기">🎻</div>
+            <div class="object" style="left:220px; top:105px; font-size:40px;" onclick="openQuiz('obj2')" title="높은 책장 선반 위">🥁</div>
+            <div class="object" style="left:480px; top:360px; font-size:42px;" onclick="openQuiz('obj3')" title="오래된 목재 의자 위">🟡</div>
+            <div class="object" style="left:330px; top:255px; font-size:40px;" onclick="openQuiz('obj4')" title="책상 상단 가죽 서랍">📖</div>
+            <div class="exit-gate" id="gate-1" style="left:640px; top:150px; width:100px; height:260px;" onclick="triggerExitMechanism()" title="탈출용 쇠문"></div>
+        `,
+        quisodes: {
+            obj1: { title: "바닥 융단 위의 해금", q: "바닥 카펫 구석에 해금이 낡은 줄을 늘어뜨린 채 쓰러져 있습니다.<br>'국악 현악기 중 하나로, 활로 두 줄을 문질러 깽깽거리는 정겨운 소리를 내는 이 악기는 무엇일까요?'", options: [{text:"① 가야금", correct:false},{text:"② 해금", correct:true},{text:"③ 거문고", correct:false},{text:"④ 아쟁", correct:false}], successMsg: "해금 울림통 뒤에서 [첫 번째 숫자: 3]을 알아냈습니다.", txt: "첫 정답: 3", emoji: "🎻", label: "카펫 위의 해금" },
+            obj2: { title: "높은 책장 속 장구", q: "천장과 맞닿은 낡은 책장 선반 사이에 장구가 찡겨 있습니다.<br>'장구를 연주할 때 오른손에 쥐고 가느다란 가죽 면을 치는 도구의 이름은 무엇일까요?'", options: [{text:"① 궁굴채", correct:false},{text:"② 열채", correct:true},{text:"③ 징채", correct:false},{text:"④ 소고채", correct:false}], successMsg: "장구 가죽 끈 틈새에서 먼지 낀 종이 조각 [두 번째 숫자: 1]을 발견했습니다.", txt: "두 번째: 1", emoji: "🥁", label: "책장 속 장구" },
+            obj3: { title: "의자 위의 놋쇠 꽹과리", q: "나무 의자 시트 위에 꽹과리가 덩그러니 놓여 빛을 반사합니다.<br>'사물놀이 악기 중 가장 크기가 작고, 높은 소리로 전체의 대형과 빠르기를 이끄는 악기는 무엇일까요?'", options: [{text:"① 꽹과리", correct:true},{text:"② 징", correct:false},{text:"③ 북", correct:false},{text:"④ 소고", correct:false}], successMsg: "꽹과리를 들추자 의자 바닥에 칼로 긁혀 새겨진 [세 번째 숫자: 2]를 보았습니다.", txt: "세 번째: 2", emoji: "🟡", label: "의자 위 꽹과리" },
+            obj4: { title: "책상 위 오래된 교과서", q: "집무용 가구 상단 서랍 위에 낡은 책 한 권이 펼쳐져 있습니다.<br>'판소리에서 고수가 창자의 흥을 돋우기 위해 중간에 '얼씨구!', '좋다!' 하고 던지는 말은 무엇일까요?'", options: [{text:"① 시김새", correct:false},{text:"② 추임새", correct:true},{text:"③ 민요", correct:false},{text:"④ 장단", correct:false}], successMsg: "책장의 연한 필기 자국 속에서 [네 번째 숫자: 4]를 획득했습니다.", txt: "네 번째: 4", emoji: "📖", label: "책상 위 교과서" }
+        }
+    },
+    2: {
+        name: "두 번째 방: 녹슨 저택 주방",
+        escapeType: "USE_ITEM",
+        artEmoji: "🗝️",
+        artText: "조리대 밑 비밀함",
+        // 물건 위치: 바닥 물독 안(항아리), 우측 가스관 조리대 위(단소), 상단 벽 찬장 선반(새), 식탁 위 쟁반(놋그릇)
+        html: `
+            <div class="object" style="left:80px; top:350px; font-size:45px;" onclick="openQuiz('obj1')" title="구석의 거대한 물독">🏺</div>
+            <div class="object" style="left:500px; top:245px; font-size:45px;" onclick="openQuiz('obj2')" title="벽돌 조리대 위">🎋</div>
+            <div class="object" style="left:260px; top:95px; font-size:42px;" onclick="openQuiz('obj3')" title="벽걸이 찬장 위">🐦</div>
+            <div class="object" style="left:290px; top:280px; font-size:40px;" onclick="openQuiz('obj4')" title="나무 식탁 위">🥣</div>
+            <div class="exit-gate" id="gate-2" style="left:650px; top:240px; width:90px; height:150px;" onclick="triggerExitMechanism()" title="잠긴 보관함"></div>
+        `,
+        quisodes: {
+            obj1: { title: "싱크대 옆 물독 항아리", q: "주방 구석 바닥에 묵직한 항아리가 고여 있습니다.<br>'우리나라 민요 중 강원도, 경상도, 함경도 등 동쪽 지방에서 주로 불렸으며, '메나리조'라는 가락적 특징을 가진 민요 권역은?'", options: [{text:"① 경기 민요", correct:false},{text:"② 서도 민요", correct:false},{text:"③ 동부 민요", correct:true},{text:"④ 남도 민요", correct:false}], successMsg: "물속에 가라앉아 있던 정교한 [녹슨 열쇠의 손잡이 고리]를 건졌습니다.", txt: "열쇠 손잡이", emoji: "🏺", label: "바닥 물독 항아리" },
+            obj2: { title: "조리대 상단 대나무 단소", q: "가스 화로와 조리대 상판 구석에 대나무 단소가 놓여 있습니다.<br>'대나무로 만든 세로 피리로, 뒤에 1개, 앞에 4개의 소리 구멍을 가지고 있는 초등학교의 대표적인 국악 관악기는?'", options: [{text:"① 단소", correct:true},{text:"② 대금", correct:false},{text:"③ 피리", correct:false},{text:"④ 태평소", correct:false}], successMsg: "단소 구멍 속을 털어내자 [열쇠의 길쭉한 몸통 막대] 부품이 쏙 빠져나옵니다.", txt: "열쇠 막대", emoji: "🎋", label: "조리대 위 단소" },
+            obj3: { title: "벽 찬장 위 박제된 파랑새", q: "나무 찬장 꼭대기에 기괴하게 박제된 새가 정면을 응시합니다.<br>'자진모리 장단이나 세마치 장단처럼 국악의 기본 장단들 속에서 느껴지는 덩-덕-쿵 같은 커다란 기본 박자의 단위를 무엇이라 할까요?'", options: [{text:"① 마디", correct:false},{text:"② 박", correct:true},{text:"③ 음표", correct:false},{text:"④ 쉼표", correct:false}], successMsg: "새의 박제 장식 아래에서 숨겨져 있던 [열쇠의 톱니 조각]을 떼어냈습니다.", txt: "열쇠 톱니", emoji: "🐦", label: "벽 찬장 위 새" },
+            obj4: { title: "중앙 식탁 위의 놋그릇", q: "낡은 목재 식탁 한가운데에 빈 놋그릇이 엎어져 있습니다.<br>'서양 음악에는 도레미파솔라시도의 7음 음계가 있다면, 우리나라 전통 민요의 가락은 보통 몇 개의 중심 음으로 구성되어 있을까요?'", options: [{text:"① 3개 음", correct:false},{text:"② 5개 음", correct:true},{text:"③ 7개 음", correct:false},{text:"④ 12개 음", correct:false}], successMsg: "그릇 내부 바닥에 굳어 있던 끈적한 [아교풀 덩어리]를 긁어 모았습니다.", txt: "아교풀 조각", emoji: "🥣", label: "식탁 위 놋그릇" }
+        }
+    },
+    3: {
+        name: "세 번째 방: 축축한 지하 밀실",
+        escapeType: "SECRET_WALL",
+        artEmoji: "🧱",
+        artText: "균열이 가득한 벽",
+        // 물건 위치: 상단 파이프 라인(탈), 바닥 하수구 틈새(징), 중앙 돌기둥 홈(악보), 우측 상자 더미 위(어)
+        html: `
+            <div class="object" style="left:110px; top:75px; font-size:45px;" onclick="openQuiz('obj1')" title="지하 천장 파이프 관">🎭</div>
+            <div class="object" style="left:70px; top:380px; font-size:45px;" onclick="openQuiz('obj2')" title="바닥 하수철망 밑">🔔</div>
+            <div class="object" style="left:330px; top:170px; font-size:40px;" onclick="openQuiz('obj3')" title="중앙 돌기둥 내부 홈">📜</div>
+            <div class="object" style="left:480px; top:325px; font-size:42px;" onclick="openQuiz('obj4')" title="낡은 나무 상자 더미">🐯</div>
+            <div class="exit-gate" id="gate-3" style="left:630px; top:100px; width:120px; height:340px;" onclick="triggerExitMechanism()" title="부서지는 벽"></div>
+        `,
+        quisodes: {
+            obj1: { title: "배관 파이프에 걸린 탈", q: "천장을 지나가는 쇠파이프 라인에 끈으로 묶인 사자탈입니다.<br>'우리나라 전통 가면극이나 놀이에서 흥겨운 연주에 맞추어 연희자들이 얼굴에 쓰고 춤을 추는 이것은?'", options: [{text:"① 탈(가면)", correct:true},{text:"② 갓", correct:false},{text:"③ 족두리", correct:false},{text:"④ 고깔", correct:false}], successMsg: "탈을 매만지자 거대한 공명음이 생기며 우측 가벽에 1차 균열이 발생합니다.", txt: "1차 충격 완료", emoji: "🎭", label: "배관에 걸린 탈" },
+            obj2: { title: "철망 하수구 속의 징", q: "바닥 배수 철망 틈새 깊은 곳에 징이 끼어 녹슬고 있습니다.<br>'사물놀이 악기 중 땅의 '바람' 소리를 상징하며, 한 번 치면 '웅~' 하고 깊고 길게 여운이 퍼지는 타악기는?'", options: [{text:"① 꽹과리", correct:false},{text:"② 북", correct:false},{text:"③ 징", correct:true},{text:"④ 장구", correct:false}], successMsg: "철망 속 징이 진동하며 사방으로 음파를 쏘아 가벽에 2차 대각선 균열을 냅니다.", txt: "2차 충격 완료", emoji: "🟡", label: "하수구 속 징" },
+            obj3: { title: "돌기둥 틈새 왕실 악보", q: "방을 지탱하는 중앙 석조 기둥 갈라진 틈에 종이가 돌돌 말려 있습니다.<br>'조선 세종대왕이 만드신 악보로, 우물 정자 모양의 칸을 사용하여 박자의 길이를 알 수 있게 한 전통 악보는?'", options: [{text:"① 오선보", correct:false},{text:"② 정간보", correct:true},{text:"③ 율자보", correct:false},{text:"④ 타브악보", correct:false}], successMsg: "악보를 빼내자 지지 구조가 무너지며 가벽 상단 경첩 나사가 3차로 풀립니다.", txt: "3차 고정 해제", emoji: "📜", label: "돌기둥 쪽 악보" },
+            obj4: { title: "나무 상자 위 호랑이 '어'", q: "썩어가는 목재 박스 적재함 위에 호랑이 등줄기를 가공한 악기가 놓여있습니다.<br>'궁중 음악에서 음악의 끝을 알리기 위해 호랑이 등줄기 톱날을 채로 드르륵 긁는 이 악기는 무엇일까요?'", options: [{text:"① 어", correct:true},{text:"② 편경", correct:false},{text:"③ 편종", correct:false},{text:"④ 박", correct:false}], successMsg: "호랑이 등을 긁는 굉음과 함께 가벽을 고정하던 마지막 하단 빗장이 완벽히 내려앉았습니다.", txt: "최종 벽면 약화", emoji: "🐯", label: "상자 위 호랑이" }
+        }
+    }
+};
+
+// Canvas를 이용해 Rusty Lake 스타일의 실제 방 그래픽 레이아웃 렌더링
+function drawRoomBackground(roomNum) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    if (roomNum === 1) {
+        // --- 1번 방: 오래된 서재 일러스트 ---
+        // 벽면 및 바닥선 분할
+        ctx.fillStyle = "#3e4235"; ctx.fillRect(0, 0, 800, 380); // 카키색 벽지
+        ctx.fillStyle = "#261f1a"; ctx.fillRect(0, 380, 800, 120); // 어두운 목재 마루
+        
+        // 마루 바닥선 디테일 스케치
+        ctx.strokeStyle = "#161210"; ctx.lineWidth = 2;
+        for(let i=0; i<=800; i+=80) {
+            ctx.beginPath(); ctx.moveTo(i, 380); ctx.lineTo(i - 40, 500); ctx.stroke();
+        }
+        ctx.beginPath(); ctx.moveTo(0, 380); ctx.lineTo(800, 380); ctx.stroke();
+
+        // 좌측의 거대한 수직 책장 가구 스케치
+        ctx.fillStyle = "#2c221a"; ctx.fillRect(40, 40, 220, 340);
+        ctx.strokeStyle = "#17120e"; ctx.lineWidth = 4; ctx.strokeRect(40, 40, 220, 340);
+        // 책장 내부 선판 가로선
+        for(let y=100; y<380; y+=70) {
+            ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(260, y); ctx.stroke();
+        }
+        
+        // 중앙의 책상 테이블 스케치
+        ctx.fillStyle = "#3a2e24"; ctx.fillRect(280, 240, 180, 140);
+        ctx.strokeRect(280, 240, 180, 140);
+        ctx.fillStyle = "#1e1712"; ctx.fillRect(290, 250, 70, 30); // 가죽 서랍 디테일
+        ctx.strokeRect(290, 250, 70, 30);
+
+        // 우측의 오래된 등받이 의자 스케치
+        ctx.fillStyle = "#4a3b2c";
+        ctx.fillRect(470, 290, 60, 10); // 방석 평면
+        ctx.fillRect(480, 230, 10, 60); // 등받이
+        ctx.fillRect(475, 300, 8, 80);  // 다리들
+        ctx.fillRect(515, 300, 8, 80);
+
+        // 좌측 하단 빈티지 원형 카펫
+        ctx.fillStyle = "#542c23"; ctx.beginPath();
+        ctx.ellipse(110, 420, 90, 35, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#381b15"; ctx.stroke();
+
+        // 우측 끝의 무거운 아치형 서재 탈출문 디자인
+        ctx.fillStyle = "#211914"; ctx.fillRect(640, 150, 100, 230);
+        ctx.strokeRect(640, 150, 100, 230);
+        ctx.fillStyle = "#47382d"; ctx.beginPath(); // 문고리 쇠뭉치 장식
+        ctx.arc(665, 265, 12, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+    } else if (roomNum === 2) {
+        // --- 2번 방: 녹슨 주방 일러스트 ---
+        ctx.fillStyle = "#523e2f"; ctx.fillRect(0, 0, 800, 350); // 오렌지 브라운 주방 벽면
+        ctx.fillStyle = "#333333"; ctx.fillRect(0, 350, 800, 150); // 타일 바닥 베이스
+        
+        // 바닥 격자 타일선 드로잉
+        ctx.strokeStyle = "#222222"; ctx.lineWidth = 1;
+        for(let x=0; x<800; x+=50) { ctx.beginPath(); ctx.moveTo(x, 350); ctx.lineTo(x-100, 500); ctx.stroke(); }
+        for(let y=350; y<500; y+=25) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(800, y); ctx.stroke(); }
+
+        // 우측의 벽돌로 쌓아 올린 주방 조리대 싱크대 영역
+        ctx.fillStyle = "#3d3833"; ctx.fillRect(450, 230, 250, 120);
+        ctx.strokeStyle = "#1f1c1a"; ctx.lineWidth = 3; ctx.strokeRect(450, 230, 250, 120);
+        ctx.fillStyle = "#666666"; ctx.fillRect(480, 220, 70, 10); // 상판 밸브 노즐대
+
+        // 중앙의 길쭉한 나무 주방 식탁 가구
+        ctx.fillStyle = "#4a3423"; ctx.fillRect(250, 270, 160, 40); // 상판
+        ctx.fillRect(260, 310, 12, 80); ctx.fillRect(388, 310, 12, 80); // 식탁 다리
+
+        // 좌측 상단의 벽걸이 그릇 식기 찬장 캐비닛
+        ctx.fillStyle = "#2e2116"; ctx.fillRect(220, 50, 140, 90);
+        ctx.strokeRect(220, 50, 140, 90);
+        ctx.beginPath(); ctx.moveTo(290, 50); ctx.lineTo(290, 140); ctx.stroke(); // 찬장 유리문 문틀 분할선
+
+        // 좌측 구석의 거대 오물독 항아리 실루엣
+        ctx.fillStyle = "#29211c"; ctx.beginPath();
+        ctx.arc(105, 380, 35, 0, Math.PI*2); ctx.fill();
+
+        // 우측 조리대 벽면 아래 배관실 보관함 비밀 탈출문
+        ctx.fillStyle = "#1c1815"; ctx.fillRect(650, 240, 90, 110);
+        ctx.strokeRect(650, 240, 90, 110);
+        ctx.fillStyle = "#b58d59"; ctx.fillRect(665, 290, 10, 15); // 구리 자물쇠형 플레이트
+
+    } else if (roomNum === 3) {
+        // --- 3번 방: 축축한 지하 밀실 일러스트 ---
+        ctx.fillStyle = "#24292e"; ctx.fillRect(0, 0, 800, 500); // 전체 어두운 청회색 콘크리트
+
+        // 벽면 콘크리트 블록 격자 무늬 스케치 (Rusty Lake 특유의 거친 배경 질감 고조)
+        ctx.strokeStyle = "#1a1e21"; ctx.lineWidth = 1;
+        for(let y=0; y<500; y+=60) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(800, y); ctx.stroke();
+        }
+        for(let x=0; x<800; x+=120) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 500); ctx.stroke();
+        }
+
+        // 중앙을 관통하며 천장을 지탱하는 묵직한 돌기둥
+        ctx.fillStyle = "#2f353b"; ctx.fillRect(300, 0, 100, 500);
+        ctx.strokeRect(300, -5, 100, 510);
+        ctx.fillStyle = "#14171a"; ctx.fillRect(320, 150, 45, 60); // 돌기둥 중심에 파인 어두운 가옥 홈 수납구
+
+        // 좌측 상단을 가로질러 꺾여 지나가는 녹슨 금속 배관 파이프 라인
+        ctx.fillStyle = "#47413b"; ctx.fillRect(0, 70, 300, 25);
+        ctx.fillRect(280, 70, 25, 120);
+
+        // 좌측 하단 바닥 바닥면 하수구 탈철망 격자 디자인
+        ctx.fillStyle = "#14171a"; ctx.fillRect(40, 410, 90, 50);
+        ctx.strokeStyle = "#3e464f"; ctx.lineWidth = 2;
+        for(let h=50; h<130; h+=15) { ctx.beginPath(); ctx.moveTo(h, 410); ctx.lineTo(h, 460); ctx.stroke(); }
+
+        // 우측 가벽 앞 무더기로 쌓인 낡은 하물용 화물 나무 상자 기믹
+        ctx.fillStyle = "#3d2f23"; ctx.fillRect(450, 340, 100, 80);
+        ctx.strokeRect(450, 340, 100, 80);
+        ctx.beginPath(); ctx.moveTo(450, 340); ctx.lineTo(550, 420); ctx.stroke(); // 상자 X자 나무 덧댐선
+
+        // [탈출 통로] 우측 전면을 덮고 있는 균열 구조 가벽 가로지르기 디자인
+        ctx.fillStyle = "#1c2226"; ctx.fillRect(630, 0, 170, 500);
+        ctx.strokeStyle = "#566470"; ctx.lineWidth = 4;
+        ctx.strokeRect(630, -5, 175, 510);
+    }
+    
+    // 전체 화면에 림 라이트 및 어두운 비네팅 그림자 그라데이션 필터 적용
+    let grad = ctx.createRadialGradient(400, 250, 150, 400, 250, 450);
+    grad.addColorStop(0, "rgba(0,0,0,0)");
+    grad.addColorStop(1, "rgba(0,0,0,0.75)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 800, 500);
+}
+
+// 3번방 가벽 충격 시 실시간으로 화면 캔버스에 금이 가는 물리 효과 드로잉 레벨
+function drawCrackOnWall(hits) {
+    if (currentRoom !== 3) return;
+    ctx.strokeStyle = "#a1b4c7";
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "rgba(0,0,0,0.5)";
+    ctx.shadowBlur = 4;
+
+    if (hits >= 1) { // 1차 미세 균열
+        ctx.beginPath(); ctx.moveTo(630, 120); ctx.lineTo(680, 160); ctx.lineTo(660, 220); ctx.stroke();
+    }
+    if (hits >= 2) { // 2차 대형 종단 파괴선
+        ctx.beginPath(); ctx.moveTo(720, 20); ctx.lineTo(690, 150); ctx.lineTo(750, 300); ctx.stroke();
+    }
+    if (hits >= 3) { // 3차 지지 빗장 파손 묘사
+        ctx.beginPath(); ctx.moveTo(630, 380); ctx.lineTo(700, 350); ctx.lineTo(780, 440); ctx.stroke();
+    }
+    ctx.shadowBlur = 0; // 초기화
+}
+
+function loadRoom(roomNum) {
+    currentRoom = roomNum;
+    hasSpecialItem = false;
+    inventoryStatus = { obj1: false, obj2: false, obj3: false, obj4: false };
+    
+    const stage = roomDesigns[roomNum];
+    roomIndicator.innerText = stage.name;
+    roomObjectsZone.innerHTML = stage.html;
+    
+    // 비주얼 아트 일러스트 엔진 가동
+    drawRoomBackground(roomNum);
+    
+    illuArt.innerText = stage.artEmoji;
+    illuLabel.innerText = stage.artText;
+    
+    for(let i = 1; i <= 4; i++) {
+        const slot = document.getElementById(`slot${i}`);
+        slot.innerHTML = "-";
+        slot.style.backgroundColor = "#1f1a16";
+        slot.style.borderColor = "#332b24";
+    }
+    itemSlot.innerHTML = "비어있음";
+    itemSlot.className = "inv-slot";
+    itemSlot.onclick = null;
+    
+    updateRoomMessage(roomNum);
+}
+
+function updateRoomMessage(num) {
+    const guides = {
+        1: "📚 [오래된 서재] 바닥에 깔린 수놓인 붉은 카펫 위, 천장까지 닿는 높은 갈색 책장 속, 중앙 가죽 책상과 나무 의자 위를 정밀 수색해 4자리 암호를 얻어 우측의 아치형 철문(🔒)을 작동시키세요.",
+        2: "🍳 [녹슨 저택 주방] 구석의 어두운 물독 속, 타일 조리대의 화로 옆, 상단 나무 벽 찬장 구석과 중앙 식탁 위 쟁반을 뒤져 단서 부품들을 모아 황금 열쇠🔑를 조립하세요.",
+        3: "🧱 [축축한 지하 밀실] 천장을 지나가는 배관 가스 파이프 위, 바닥 배수구 철망 속, 중앙 돌기둥에 뚫린 가옥 홈과 우측 화물 상자 더미를 가동해 우측 콘크리트 가벽에 충격을 누적시키세요."
+    };
+    msgBox.innerHTML = guides[num];
+}
+
+function openQuiz(key) {
+    currentActiveKey = key;
+    const stage = roomDesigns[currentRoom];
+    const qData = stage.quisodes[key];
+
+    if (inventoryStatus[key]) {
+        msgBox.innerHTML = "해당 공간의 조사는 이미 완벽하게 끝나 부품이나 서책이 비어 있습니다.";
+        return;
+    }
+
+    illuArt.innerText = qData.emoji;
+    illuLabel.innerText = qData.label;
+
+    document.getElementById("modal-title").innerText = qData.title;
+    document.getElementById("modal-q").innerHTML = qData.q;
+    document.getElementById("modal-input-zone").style.display = "none";
+    
+    const optContainer = document.getElementById("modal-options");
+    optContainer.style.display = "flex";
+    optContainer.innerHTML = "";
+
+    qData.options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.className = "opt-btn";
+        btn.innerText = opt.text;
+        btn.onclick = function() { checkAnswer(opt.correct); };
+        optContainer.appendChild(btn);
+    });
+
+    document.getElementById("quizModal").style.display = "flex";
+}
+
+function checkAnswer(isCorrect) {
+    const stage = roomDesigns[currentRoom];
+    const qData = stage.quisodes[currentActiveKey];
+    
+    let slotIndex = 1;
+    if (currentActiveKey === "obj1") slotIndex = 1;
+    if (currentActiveKey === "obj2") slotIndex = 2;
+    if (currentActiveKey === "obj3") slotIndex = 3;
+    if (currentActiveKey === "obj4") slotIndex = 4;
+
+    if (isCorrect) {
+        msgBox.innerHTML = "✨ 상호작용 적중: " + qData.successMsg;
+        inventoryStatus[currentActiveKey] = true;
+        
+        const slot = document.getElementById(`slot${slotIndex}`);
+        slot.innerHTML = qData.txt;
+        slot.style.backgroundColor = "#4a3c2e";
+        slot.style.borderColor = "#c2965d";
+        
+        // 3번방의 경우 실시간으로 벽에 크랙 렌더링 추가
+        if (currentRoom === 3) {
+            let currentHits = 0;
+            if(inventoryStatus.obj1) currentHits++;
+            if(inventoryStatus.obj2) currentHits++;
+            if(inventoryStatus.obj3) currentHits++;
+            if(inventoryStatus.obj4) currentHits++;
+            drawCrackOnWall(currentHits);
+        }
+
+        closeModal();
+        evaluateRoomCompletion();
+    } else {
+        msgBox.innerHTML = "❌ 사물의 톱니바퀴가 헛돕니다. 질문 의도를 다시 확인해 보세요.";
+        closeModal();
+    }
+}
+
+function evaluateRoomCompletion() {
+    if (inventoryStatus.obj1 && inventoryStatus.obj2 && inventoryStatus.obj3 && inventoryStatus.obj4) {
+        if (currentRoom === 1) {
+            msgBox.innerHTML = "✅ 서재 방안의 모든 숫자가 나열되었습니다! 조합 코드 [3124]를 우측 아치형 쇠문(🔒)에 입력하십시오.";
+        } 
+        else if (currentRoom === 2) {
+            msgBox.innerHTML = "🔧 찰칵! 4개의 파츠가 결착되며 완제품 【황금 열쇠🔑】가 인벤토리에 장착되었습니다. 조리대 아래 수납함을 여세요.";
+            hasSpecialItem = true;
+            itemSlot.innerHTML = "🔑 황금열쇠";
+            itemSlot.className = "inv-slot has-item";
+        } 
+        else if (currentRoom === 3) {
+            msgBox.innerHTML = "🧱 지하실을 통째로 뒤흔든 음파로 우측 콘크리트 가벽이 완전히 으스러지기 직전입니다! 【우측 가벽 구역 전체】를 광클하여 산산조각 내십시오!";
+        }
+    }
+}
+
+function triggerExitMechanism() {
+    if (!(inventoryStatus.obj1 && inventoryStatus.obj2 && inventoryStatus.obj3 && inventoryStatus.obj4)) {
+        msgBox.innerHTML = "⚠️ 방 구석구석에 얽혀있는 국악적 단서 4가지를 모두 완수해야 잠금장치의 실마리가 잡힙니다.";
+        return;
+    }
+
+    const stage = roomDesigns[currentRoom];
+
+    if (stage.escapeType === "DIAL_LOCK") {
+        document.getElementById("modal-title").innerText = "서재문 번호 고리판";
+        document.getElementById("modal-q").innerHTML = "서재의 가구와 바닥에서 획득한 암호를 차례대로 하단에 밀어 넣으십시오.";
+        document.getElementById("modal-options").style.display = "none";
+        document.getElementById("modal-input-zone").style.display = "block";
+        document.getElementById("escape-code-input").value = "";
+        
+        document.getElementById("modal-submit-btn").onclick = function() {
+            const val = document.getElementById("escape-code-input").value.trim();
+            if(val === stage.answer) {
+                closeModal();
+                msgBox.innerHTML = "🔓 무거운 문고리 추 장치가 하강하며 주방 공간으로 이어지는 문이 열렸습니다.";
+                proceedToNextRoom();
+            } else {
+                msgBox.innerHTML = "❌ 수치가 맞지 않아 문고리 핀이 요지부동입니다.";
+                closeModal();
+            }
+        };
+        document.getElementById("quizModal").style.display = "flex";
+    }
+    else if (stage.escapeType === "USE_ITEM") {
+        if (hasSpecialItem) {
+            msgBox.innerHTML = "🔓 주방 하단 함체에 조립된 황금 열쇠를 물리적으로 꽂아 고정 핀을 부러뜨렸습니다. 지하로 내려갑니다.";
+            proceedToNextRoom();
+        } else {
+            msgBox.innerHTML = "❌ 매칭되는 해제 마스터 열쇠 파츠를 찾지 못했습니다.";
+        }
+    }
+    else if (stage.escapeType === "SECRET_WALL") {
+        msgBox.innerHTML = "💥 우르르쾅-! 실시간으로 완전히 금이 가 있던 지하실 우측 가벽 콘크리트가 흙먼지를 내뿜으며 사정없이 무너져 내립니다!";
+        setTimeout(executeFinalClearEnding, 1100);
+    }
+}
+
+function proceedToNextRoom() {
+    currentRoom++;
+    loadRoom(currentRoom);
+}
+
+function executeFinalClearEnding() {
+    // 캔버스 정지 및 피날레 일러스트 교체
+    ctx.fillStyle = "#ebf0df"; ctx.fillRect(0, 0, 800, 500);
+    roomObjectsZone.innerHTML = `
+        <div style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#2e3624; text-align:center; padding:30px; box-sizing:border-box;">
+            <h2 style="color:#536142; font-size:24px; margin-bottom:15px; font-weight:normal; letter-spacing:2px;">THE ESCAPE COMPLETION</h2>
+            <p style="font-size:13px; line-height:1.9; max-width:580px; font-weight:bold; color:#404a35;">
+                지하실 가벽을 부수자마자 지독한 먼지 구덩이 사이로 새하얗고 영롱한 햇빛 줄기가 쏟아집니다.<br><br>
+                서재의 비밀 책장 선반, 주방의 물독 바닥, 지하실 하수구 내부까지 샅샅이 뒤져가며 입증해 낸 초등 국악의 다채로운 장단과 악기 지식들이 이 기괴한 미궁을 격파하는 파괴적인 탄환이 되어 주었습니다.<br><br>
+                당신은 숲 너머 들려오는 청아한 소리를 따라 뒤도 돌아보지 않고 신비로운 골동품 저택의 영지를 완전하게 탈출합니다.
+            </p>
+            <p style="color:#71825c; font-size:11px; margin-top:25px; border-top:1px dashed #abbf97; padding-top:8px; width:50%;">저택 탈출율 100% — 클리어</p>
+        </div>
+    `;
+    msgBox.innerHTML = "🎉 미궁 대성공! 모든 실제 가옥 기믹을 타파하고 탈출에 성공했습니다. 완벽합니다!";
+    illuArt.innerText = "🕊️";
+    illuLabel.innerText = "새로운 새벽";
+}
+
+function closeModal() {
+    document.getElementById("quizModal").style.display = "none";
+}
+
+// 초기 로딩 가동
+loadRoom(1);
+</script>
+</body>
+</html>
